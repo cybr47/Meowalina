@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Meowalina 0.2: user-space Catalina-inspired Cinnamon transformation."""
+"""Meowalina 0.2.1: user-space Catalina-inspired Cinnamon transformation."""
 import argparse
 import ast
 import configparser
@@ -30,7 +30,7 @@ CIN = 'org.cinnamon'
 PLANK = 'net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/'
 ASSETS = {
     'theme': ('B00merang-Project/macOS-Catalina', 'e138f0ff5340342c5ac09dd5460abe587ac3c2de', ''),
-    'icons': ('libredeb/xfce4-macOS_skinpack', '64b812aacb4ab6c2616adff8e9a8da3751f07098', 'resources/icons/Cocoa/'),
+    'icons': ('kem-a/Catalina-reloaded', 'cbc130c1339da759dc23508545d347863f59888d', ''),
 }
 LIMIT = 2_000_000_000
 PANEL_CSS = '''
@@ -142,13 +142,59 @@ def copy_theme(src, dest):
 
 def prepare_icons(src, dest):
     if not (src/'index.theme').is_file(): raise RuntimeError('Invalid icon theme')
-    shutil.copytree(src,dest,symlinks=True,ignore=shutil.ignore_patterns('.git','.github'))
+    shutil.copytree(src,dest,symlinks=True,ignore=shutil.ignore_patterns('.git','.github','templates','install.sh','find-broken-links.sh','icon-theme.cache'))
     p=dest/'index.theme'
     s=p.read_text()
     s=re.sub(r'(?m)^Name=.*$', 'Name=Meowalina Catalina Icons', s, count=1)
     # Preserve the source theme's fallback and add Mint's stock icons.
-    s=re.sub(r'(?m)^Inherits=.*$', 'Inherits=Mint-Y,gnome,hicolor', s, count=1)
+    s=re.sub(r'(?m)^Inherits=.*$', 'Inherits=Mint-Y,Adwaita,hicolor', s, count=1)
     p.write_text(s)
+
+def verify_catalina_icons(path):
+    """Check critical application aliases resolve to the actual theme artwork."""
+    apps=path/'scalable/apps'
+    finder=apps/'file-manager.svg'
+    if not finder.is_file(): raise RuntimeError('Missing Catalina Finder artwork')
+    for alias in ('nemo','system-file-manager','org.gnome.Nautilus','thunar'):
+        if (apps/(alias+'.svg')).resolve(strict=True)!=finder.resolve(strict=True):
+            raise RuntimeError('Incorrect Finder alias: '+alias)
+    for name in ('firefox','thunderbird','systemsettings'):
+        if not (apps/(name+'.svg')).is_file(): raise RuntimeError('Missing application icon: '+name)
+
+def update_icons(args):
+    """Replace only the owned icon pack; keep desktop and original rollback state."""
+    if os.geteuid()==0: raise RuntimeError('Run as normal desktop user, not sudo.')
+    state_file=STATE/'state.json'
+    if not state_file.is_file() or not ICONS.is_dir() or ICONS.is_symlink():
+        raise RuntimeError('Meowalina icon pack not installed; use install.sh first.')
+    state=json.loads(state_file.read_text())
+    if str(ICONS) not in state['created']:
+        raise RuntimeError('Existing icon folder is not owned by Meowalina.')
+    schema='org.cinnamon.desktop.interface'
+    previous=get(schema,'icon-theme')
+    with tempfile.TemporaryDirectory(prefix='.meowalina-icons-',dir=ICONS.parent) as d:
+        temp=Path(d)
+        new=temp/'new'; old=temp/'old'
+        prepare_icons(Path(args.icons_dir).resolve() if args.icons_dir else fetch('icons',temp),new)
+        verify_catalina_icons(new)
+        if shutil.which('gtk-update-icon-cache'):
+            subprocess.run(['gtk-update-icon-cache','-f','-t',str(new)],check=False)
+        # Switch away briefly to invalidate GTK's icon-theme cache.
+        changed=previous==repr(ICONS.name)
+        if changed: setkey(schema,'icon-theme',repr('Mint-Y'))
+        try:
+            ICONS.rename(old)
+            try: new.rename(ICONS)
+            except BaseException:
+                old.rename(ICONS);raise
+            try:
+                if changed: setkey(schema,'icon-theme',previous)
+            except BaseException:
+                ICONS.rename(new);old.rename(ICONS);raise
+        except BaseException:
+            if changed: setkey(schema,'icon-theme',previous)
+            raise
+    print('Meowalina Catalina icons updated. Restart Plank or log out if old icons remain cached.')
 
 def dock_theme():
     # Plank 0.11.178 uses int(IndicatorSize*icon_size/10) as the solid-circle
@@ -241,6 +287,7 @@ def install(args):
         temp=Path(d)
         copy_theme(Path(args.theme_dir).resolve() if args.theme_dir else fetch('theme',temp),temp/'prepared-theme')
         prepare_icons(Path(args.icons_dir).resolve() if args.icons_dir else fetch('icons',temp),temp/'prepared-icons')
+        if not args.icons_dir: verify_catalina_icons(temp/'prepared-icons')
         size=int(cmd('du','-sb',str(temp)).split()[0])
         if size>1_500_000_000: raise RuntimeError('Staging exceeds 1.5 GB safety budget')
         if args.check_only:
@@ -265,7 +312,7 @@ def install(args):
             changes.append((PLANK,k,v))
         old=[(s,k,get(s,k)) for s,k,_ in changes]
         STATE.mkdir(parents=True)
-        state={'version':'0.2','settings':old,'created':[]}
+        state={'version':'0.2.1','settings':old,'created':[]}
         save(state)
         try:
             def own(path, source=None):
@@ -296,13 +343,14 @@ def install(args):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('action',choices=['install','uninstall'])
+    p.add_argument('action',choices=['install','uninstall','icons'])
     p.add_argument('--check-only',action='store_true')
     p.add_argument('--no-launch',action='store_true')
     p.add_argument('--theme-dir')
     p.add_argument('--icons-dir')
     args=p.parse_args()
     if args.action=='uninstall': rollback()
+    elif args.action=='icons': update_icons(args)
     else: install(args)
 
 if __name__=='__main__':

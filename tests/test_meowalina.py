@@ -76,4 +76,27 @@ class Tests(unittest.TestCase):
                 self.assertFalse(m.startup_exists())
                 f.write_text('[Desktop Entry]\nExec=plank\nHidden=false\n')
                 self.assertTrue(m.startup_exists())
+    def test_icon_only_upgrade(self):
+        with tempfile.TemporaryDirectory() as d:
+            home=Path(d); state=home/'state';state.mkdir()
+            icons=home/'Meowalina-Icons';icons.mkdir()
+            (icons/'old-marker').write_text('old')
+            (state/'state.json').write_text(__import__('json').dumps({'created':[str(icons)],'settings':[]}))
+            source=home/'source';apps=source/'scalable/apps';apps.mkdir(parents=True)
+            (source/'index.theme').write_text('[Icon Theme]\nName=Test\nInherits=hicolor\n')
+            for name in ('file-manager','firefox','thunderbird','systemsettings'):
+                (apps/(name+'.svg')).write_text('<svg/>')
+            for alias in ('nemo','system-file-manager','org.gnome.Nautilus','thunar'):
+                (apps/(alias+'.svg')).symlink_to('file-manager.svg')
+            args=Namespace(icons_dir=str(source))
+            with patch.multiple(m,ICONS=icons,STATE=state),patch.object(m.os,'geteuid',return_value=1000),patch.object(m,'get',return_value="'Meowalina-Icons'"),patch.object(m,'setkey'),patch.object(m.shutil,'which',return_value=None):
+                m.update_icons(args)
+                self.assertFalse((icons/'old-marker').exists())
+                self.assertTrue((icons/'scalable/apps/nemo.svg').is_file())
+                self.assertTrue((state/'state.json').is_file())
+                self.assertTrue(source.exists())
+                # A broken alias must fail before replacing the active pack.
+                (apps/'nemo.svg').unlink()
+                with self.assertRaises((RuntimeError,FileNotFoundError)):m.update_icons(args)
+                self.assertTrue((icons/'scalable/apps/nemo.svg').is_file())
 if __name__=='__main__': unittest.main()
