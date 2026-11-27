@@ -1,0 +1,7 @@
+{
+  "uuid": "meowalina-clock@cybr47",
+  "name": "Meowalina Clock",
+  "description": "Catalina-style day and 12-hour clock",
+  "version": "0.2",
+  "max-instances": 1
+}

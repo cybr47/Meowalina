@@ -1,0 +1,6 @@
+.meowalina-control { min-width: 248px; }
+.meowalina-heading { font-weight: bold; }
+.meowalina-tiles { spacing: 7px; }
+.meowalina-tile { background-color: rgba(120,120,128,0.14); border-radius: 9px; padding: 9px; min-width: 88px; color: #222; }
+.meowalina-tile:hover { background-color: rgba(120,120,128,0.25); }
+.meowalina-tile-content { spacing: 5px; }

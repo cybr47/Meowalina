@@ -1,3 +1,43 @@
-# Meowalina
+# Meowalina — Catalina-inspired Cinnamon transformation
 
-Lightweight macOS Catalina-inspired desktop transformation for Linux Mint 22.3 Cinnamon. Development preview; do not install until the installer and tests are published.
+Development preview 0.2 for Linux Mint 22.3 Zena / Cinnamon 6.6 / X11 / Plank Reloaded 0.11.178. Designed for persistent live USB use with a 2 GB staging budget. Not an Apple product or a pixel-perfect clone.
+
+## Install or upgrade
+
+Download the repository ZIP, extract it and open a terminal in the extracted directory. Run as the logged-in desktop user, not sudo:
+
+```sh
+bash install.sh
+```
+
+The installer downloads pinned Catalina GTK and Cocoa icon assets, validates their structure, and then upgrades the previous Meowalina preview automatically. It restores the previous installation's original baseline before applying 0.2; if the new install fails after that point, you return to the pre-Meowalina desktop rather than 0.1. No other themes or applications are deleted. Keep the ZIP or repository directory for uninstalling. Restart Cinnamon or reboot if applets do not immediately appear. Existing Plank pins and Classic Menu settings are preserved.
+
+```sh
+bash uninstall.sh
+```
+
+Restores the settings saved before installation and deletes only Meowalina-owned paths. Existing user themes and original Transparent theme are untouched. Changes made later to saved settings will be overwritten by rollback. Do not delete ~/.local/share/meowalina while installed.
+
+## What's new
+
+- Small solid charcoal running-app dot (0.85 at 48px), increased dock padding, translucent silver Catalina-inspired background. Plank's separate hidden-dock urgency glow retained. No true compositor background blur is added.
+- Cinnamon Control Centre popup: native Cvc sound slider, mute switch, Cinnamon SettingsDaemon brightness slider (only if a controllable display backlight exists), plus Network, Bluetooth, Displays and Power settings shortcuts arranged as tiles. These tiles open settings, not direct radio toggles. External desktop monitors may not expose hardware brightness.
+- Thin 24px menu bar, app name label and separate day/12-hour clock (e.g. Mon 9:41 AM). Uses existing SF Pro Text/SF Pro if detected, otherwise Sans. Clock click shows full date and settings shortcut rather than the native event calendar.
+- Cocoa Catalina-inspired icon theme, pinned to the original skinpack, with its included license. Existing La Capitaine files are not removed. Not a guarantee that every icon is identical to Apple's original. No Apple proprietary fonts or icon archives are shipped.
+- Enabled Plank autostart entry unless an unconditional enabled user entry already exists. Also attempts to start Plank on installation.
+- Retains existing Magic Lamp, Apple/Classic Menu, Nemo, desktop font, system tray and wallpaper.
+
+## Testing
+
+Run `python3 -m unittest discover -s tests -v` and `bash install.sh --check-only` (downloads the pinned resources without applying changes). CI validates Bash/JS/Python syntax, mocked install/upgrade/rollback, upstream archive structure, staging size and setting keys. This is not a live Cinnamon GUI test. On-device rendering, autostart after reboot, hardware brightness, tray icon contrast and persistent storage use need validation.
+
+## Sources and licensing
+
+Original installer/applets: MIT. Third-party assets are fetched from their original repositories at pinned commits; their notices are preserved, not relicensed. No XFCE installer, system packages, kernel, bootloader or login-manager modifications.
+
+- [B00merang Catalina](https://github.com/B00merang-Project/macOS-Catalina/tree/e138f0ff5340342c5ac09dd5460abe587ac3c2de)
+- [Cocoa from Catalina skinpack](https://github.com/libredeb/xfce4-macOS_skinpack/tree/64b812aacb4ab6c2616adff8e9a8da3751f07098/resources/icons/Cocoa) (includes GPL-3.0 license; individual asset provenance not independently audited)
+- [Plank Reloaded](https://github.com/zquestz/plank-reloaded/tree/0.11.178)
+- [Cinnamon](https://github.com/linuxmint/cinnamon/tree/6.6.0)
+
+A true application-global menu and automatic recoloring of third-party bitmap tray icons are not implemented. Please report screenshots and the installed versions when something does not render correctly.

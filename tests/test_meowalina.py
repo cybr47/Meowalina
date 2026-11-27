@@ -1,0 +1,79 @@
+import configparser
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+from argparse import Namespace
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+import meowalina as m
+
+class Tests(unittest.TestCase):
+    def test_panel(self):
+        p,a,h,hide,n=m.panel_plan(['1:0:bottom'],['panel1:left:0:classic-menu@fredcw:3','panel1:left:1:grouped-window-list@cinnamon.org:4','panel1:right:0:sound@cinnamon.org:5','panel1:right:1:calendar@cinnamon.org:6'],['1:40'],['1:true'],7)
+        self.assertEqual(p,['1:0:top'])
+        self.assertEqual(h,['1:24'])
+        self.assertEqual(hide,['1:false'])
+        self.assertIn('panel1:left:0:classic-menu@fredcw:3',a)
+        self.assertIn('panel1:right:0:sound@cinnamon.org:5',a)
+        self.assertFalse(any('grouped-window-list' in x or 'calendar@cinnamon' in x for x in a))
+        self.assertEqual(sum(m.CONTROL in x for x in a),1)
+        self.assertEqual(sum(m.CLOCK in x for x in a),1)
+        self.assertEqual(n,10)
+    def test_empty_array(self):
+        self.assertEqual(m.array('@as []'),[])
+    def test_indicator(self):
+        p=configparser.ConfigParser()
+        p.read_string(m.dock_theme())
+        d=p['PlankDockTheme']
+        self.assertEqual(d.getint('IndicatorStyle'),2)
+        for icon in (32,48,64):
+            diameter=int(d.getfloat('IndicatorSize')*icon/10)
+            self.assertTrue(2<=diameter<=5)
+        self.assertGreater(d.getfloat('BottomPadding'),2)
+        self.assertGreater(p['PlankTheme'].getint('LineWidth'),0)
+        self.assertGreater(d.getint('GlowTime'),0)
+    def test_install_and_rollback(self):
+        for fail in (False,True):
+            with tempfile.TemporaryDirectory() as d:
+                home=Path(d);data=home/'.local/share';config=home/'.config'
+                src=home/'source';icons=home/'icons';icons.mkdir()
+                (icons/'index.theme').write_text('[Icon Theme]\nName=Test\nInherits=hicolor\n')
+                for name in ('gtk-3.0/gtk.css','gtk-4.0/gtk.css','cinnamon/cinnamon.css','index.theme'):
+                    f=src/name;f.parent.mkdir(parents=True,exist_ok=True);f.write_text('test')
+                values={(m.CIN,'panels-enabled'):"['1:0:bottom']",(m.CIN,'enabled-applets'):"['panel1:left:0:menu@cinnamon.org:0']",(m.CIN,'panels-height'):"['1:40']",(m.CIN,'panels-autohide'):"['1:false']",(m.CIN,'next-applet-id'):'1'}
+                def get(s,k):return values.setdefault((s,k),"'original'")
+                fired=False
+                def setkey(s,k,v):
+                    nonlocal fired
+                    if fail and k=='gtk-theme' and not fired:
+                        fired=True;raise RuntimeError('simulated write failure')
+                    values[s,k]=v
+                with patch.multiple(m,HOME=home,DATA=data,CONFIG=config,STATE=data/'meowalina',THEME=home/'.themes/Meowalina-Catalina',ICONS=data/'icons/Meowalina-Icons',DOCK=data/'plank/themes/Meowalina',APPLETS=data/'cinnamon/applets',AUTOSTART=config/'autostart/meowalina-plank.desktop',get=get,setkey=setkey),patch.object(m.os,'geteuid',return_value=1000),patch.dict(m.os.environ,{'XDG_CURRENT_DESKTOP':'X-Cinnamon','XDG_SESSION_TYPE':'x11'}),patch.object(m.shutil,'which',return_value='/usr/bin/plank'),patch.object(m.shutil,'disk_usage',return_value=type('Disk',(),{'free':3_000_000_000})()),patch.object(m,'clock_font',return_value='Sans'):
+                    args=Namespace(check_only=False,no_launch=True,theme_dir=str(src),icons_dir=str(icons))
+                    if fail:
+                        with self.assertRaises(RuntimeError):m.install(args)
+                    else:
+                        m.install(args)
+                        self.assertTrue(m.THEME.exists())
+                        self.assertTrue((m.APPLETS/m.CONTROL/'applet.js').exists())
+                        self.assertTrue(m.AUTOSTART.exists())
+                        self.assertIn('Exec=plank',m.AUTOSTART.read_text())
+                        # Reinstall/upgrade without losing the original settings.
+                        m.install(args)
+                        m.rollback()
+                    self.assertFalse(m.STATE.exists())
+                    self.assertFalse(m.THEME.exists())
+                    self.assertFalse(m.AUTOSTART.exists())
+                    self.assertTrue(src.exists() and icons.exists())
+                    self.assertEqual(values[m.CIN,'panels-enabled'],"['1:0:bottom']")
+    def test_disabled_autostart(self):
+        with tempfile.TemporaryDirectory() as d:
+            config=Path(d);p=config/'autostart';p.mkdir()
+            f=p/'plank.desktop'
+            with patch.object(m,'CONFIG',config):
+                f.write_text('[Desktop Entry]\nExec=plank\nHidden=true\n')
+                self.assertFalse(m.startup_exists())
+                f.write_text('[Desktop Entry]\nExec=plank\nHidden=false\n')
+                self.assertTrue(m.startup_exists())
+if __name__=='__main__': unittest.main()

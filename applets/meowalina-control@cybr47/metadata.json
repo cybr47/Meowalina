@@ -1,0 +1,7 @@
+{
+  "uuid": "meowalina-control@cybr47",
+  "name": "Meowalina Control Centre",
+  "description": "Native audio and brightness sliders plus quick settings",
+  "version": "0.2",
+  "max-instances": 1
+}
