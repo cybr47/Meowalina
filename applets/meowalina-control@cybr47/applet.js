@@ -194,4 +194,3 @@ class Control extends Applet.IconApplet {
 }
 function main(metadata,orientation,height,id){return new Control(metadata,orientation,height,id);}
 
-if(typeof module!=='undefined')module.exports={activeSsid};

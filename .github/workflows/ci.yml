@@ -17,6 +17,10 @@ jobs:
         run: python3 -m unittest discover -s tests -v
       - name: Verify pinned upstream assets and staging size
         run: bash install.sh --check-only
+      - name: Verify optional symbol import with pinned upstream SVGs
+        run: bash install.sh --check-only --sf-symbols
+      - name: Validate SSID parser
+        run: node tests/test_ssid.js
       - name: Validate target GSettings schemas
         run: python3 tests/check_upstream.py
       - uses: actions/upload-artifact@v4

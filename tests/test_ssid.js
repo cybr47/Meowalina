@@ -1,0 +1,13 @@
+const fs=require('node:fs');
+const vm=require('node:vm');
+const assert=require('node:assert/strict');
+const source=fs.readFileSync('applets/meowalina-control@cybr47/applet.js','utf8');
+const start=source.indexOf('function activeSsid(');
+const end=source.indexOf('\nclass Control',start);
+assert.ok(start>=0&&end>start);
+const parse=vm.runInNewContext(source.slice(start,end)+'\nactiveSsid');
+assert.equal(parse('no:Other\n yes:ignored\nyes:Home WiFi\n'),'Home WiFi');
+assert.equal(parse('yes:Office:5G\r\nno:Other'),'Office:5G');
+assert.equal(parse('no:Other\n'),'');
+assert.equal(parse('yes: Café Wi-Fi '),' Café Wi-Fi ');
+console.log('SSID parser tests passed');
