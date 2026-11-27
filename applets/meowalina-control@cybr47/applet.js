@@ -6,11 +6,20 @@ const St=imports.gi.St;
 const Util=imports.misc.util;
 const Gio=imports.gi.Gio;
 const GLib=imports.gi.GLib;
+const Pango=imports.gi.Pango;
+const Mainloop=imports.mainloop;
+// nmcli emits an active flag followed by the raw SSID (escaping disabled).
+function activeSsid(output){
+    const line=output.split(/\r?\n/).find(s=>s.startsWith('yes:'));
+    return line ? line.slice(4) : '';
+}
 class Control extends Applet.IconApplet {
     constructor(metadata,orientation,height,id){
         super(orientation,height,id);
         this.alive=true;
-        this.set_applet_icon_path(metadata.path+'/icon.svg');
+        const Gtk=imports.gi.Gtk;
+        if(Gtk.IconTheme.get_default().has_icon('meowalina-control-symbolic'))this.set_applet_icon_symbolic_name('meowalina-control-symbolic');
+        else this.set_applet_icon_path(metadata.path+'/icon.svg');
         this.set_applet_tooltip('Control Centre');
         this.manager=new PopupMenu.PopupMenuManager(this);
         this.menu=new Applet.AppletPopupMenu(this,orientation);
@@ -58,11 +67,14 @@ class Control extends Applet.IconApplet {
         });
         this.mixer.open();
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-        const settings=new PopupMenu.PopupMenuItem('System Settings…');
+        const settings=new PopupMenu.PopupMenuItem('System Settings');
         settings.connect('activate',()=>this.open());
         this.menu.addMenuItem(settings);
         this.menu.connect('open-state-changed',(_,open)=>{
-            if(open){this.refreshBrightness();this.refreshVolume();this.refreshRadio('wifi');this.refreshRadio('bluetooth');}
+            if(open){
+                this.refreshBrightness();this.refreshVolume();this.refreshRadio('wifi');this.refreshRadio('bluetooth');
+                if(!this.refreshTimer)this.refreshTimer=Mainloop.timeout_add_seconds(10,()=>{this.refreshRadio('wifi');this.refreshRadio('bluetooth');return true;});
+            }else if(this.refreshTimer){Mainloop.source_remove(this.refreshTimer);this.refreshTimer=0;}
         });
     }
     title(label){
@@ -71,28 +83,36 @@ class Control extends Applet.IconApplet {
         this.menu.addMenuItem(item);
     }
     tileRow(tiles){
-        const item=new PopupMenu.PopupBaseMenuItem({activate:false,hover:false});
-        const row=new St.BoxLayout({style_class:'meowalina-tiles'});
+        // A direct full-width row avoids PopupBaseMenuItem's shared column widths.
+        const row=new St.BoxLayout({style_class:'meowalina-tiles',x_expand:true});
         for(const [label,icon,fn,key] of tiles){
-            const button=new St.Button({style_class:'meowalina-tile',can_focus:true,reactive:true,track_hover:true});
+            const button=new St.Button({style_class:'meowalina-tile',can_focus:true,reactive:true,track_hover:true,x_expand:true});
             const content=new St.BoxLayout({vertical:true,style_class:'meowalina-tile-content'});
-            content.add_actor(new St.Icon({icon_name:icon,icon_type:St.IconType.SYMBOLIC,icon_size:21}));
-            const text=new St.Label({text:label});
-            content.add_actor(text);
-            if(key){const status=new St.Label({text:'Checking…',style_class:'meowalina-tile-status'});content.add_actor(status);this.radios[key]={button,status,on:null,busy:false};}
+            const heading=new St.BoxLayout({style_class:'meowalina-tile-heading'});
+            heading.add(new St.Icon({icon_name:icon,icon_type:St.IconType.SYMBOLIC,icon_size:18}),{y_align:St.Align.MIDDLE,y_fill:false});
+            heading.add(new St.Label({text:label}),{y_align:St.Align.MIDDLE,y_fill:false});
+            content.add(heading,{x_align:St.Align.MIDDLE,x_fill:false});
+            if(key){
+                const status=new St.Label({text:'Checking…',style_class:'meowalina-tile-status'});
+                status.clutter_text.ellipsize=Pango.EllipsizeMode.END;
+                status.clutter_text.single_line_mode=true;
+                content.add(status,{x_align:St.Align.MIDDLE,x_fill:true});
+                this.radios[key]={button,status,on:null,busy:false};
+            }
             button.set_child(content);
             button.connect('clicked',fn);
-            row.add_actor(button);
+            row.add(button,{expand:true,x_fill:true,y_fill:true});
         }
-        item.addActor(row,{span:-1,expand:true});
-        this.menu.addMenuItem(item);
+        this.menu.box.add(row,{expand:false,x_fill:true});
     }
     // Optional native command-line clients: no new packages are installed.
     // Use asynchronous subprocesses so opening the menu never blocks Cinnamon.
     run(args,done){
         try{
             const p=Gio.Subprocess.new(['env','LC_ALL=C',...args],Gio.SubprocessFlags.STDOUT_PIPE|Gio.SubprocessFlags.STDERR_PIPE);
+            const timer=Mainloop.timeout_add_seconds(6,()=>{try{p.force_exit();}catch(e){}return false;});
             p.communicate_utf8_async(null,null,(_,res)=>{
+                try{Mainloop.source_remove(timer);}catch(e){}
                 if(!this.alive)return;
                 try{
                     const [ok,out,err]=p.communicate_utf8_finish(res);
@@ -101,11 +121,11 @@ class Control extends Applet.IconApplet {
             });
         }catch(e){if(this.alive)done(false,'');}
     }
-    radioState(key,on){
+    radioState(key,on,detail){
         if(!this.alive)return;
         const tile=this.radios[key];
         tile.on=on;tile.busy=false;
-        tile.status.set_text(on===null?'Settings':on?'On':'Off');
+        tile.status.set_text(detail || (on===null?'Settings':on?'On':'Off'));
         if(on)tile.button.add_style_pseudo_class('checked');
         else tile.button.remove_style_pseudo_class('checked');
     }
@@ -118,7 +138,11 @@ class Control extends Applet.IconApplet {
                 if(!ok||!out.split(/\r?\n/).includes('wifi')){this.radioState(key,null);return;}
                 this.run(['nmcli','--wait','3','radio','wifi'],(ok,out)=>{
                     const v=out.trim();
-                    this.radioState(key,ok&&['enabled','disabled'].includes(v)?v==='enabled':null);
+                    if(!ok||!['enabled','disabled'].includes(v)){this.radioState(key,null);return;}
+                    if(v==='disabled'){this.radioState(key,false);return;}
+                    this.run(['nmcli','--wait','3','-t','-e','no','-f','ACTIVE,SSID','device','wifi','list','--rescan','no'],(ok,out)=>{
+                        this.radioState(key,true,(ok&&activeSsid(out))||'Not connected');
+                    });
                 });
             });
         }else{
@@ -166,6 +190,8 @@ class Control extends Applet.IconApplet {
         this.mute.setToggleState(sink.is_muted);
     }
     on_applet_clicked(){this.menu.toggle();}
-    on_applet_removed_from_panel(){this.alive=false;if(this.mixer)this.mixer.close();this.menu.destroy();}
+    on_applet_removed_from_panel(){this.alive=false;if(this.refreshTimer)Mainloop.source_remove(this.refreshTimer);if(this.mixer)this.mixer.close();this.menu.destroy();}
 }
 function main(metadata,orientation,height,id){return new Control(metadata,orientation,height,id);}
+
+if(typeof module!=='undefined')module.exports={activeSsid};

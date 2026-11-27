@@ -99,4 +99,23 @@ class Tests(unittest.TestCase):
                 (apps/'nemo.svg').unlink()
                 with self.assertRaises((RuntimeError,FileNotFoundError)):m.update_icons(args)
                 self.assertTrue((icons/'scalable/apps/nemo.svg').is_file())
+    def test_symbol_import(self):
+        import symbolic_icons as si
+        import xml.etree.ElementTree as ET
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d); source=root/'source';source.mkdir();theme=root/'theme';theme.mkdir()
+            svg='<svg xmlns="http://www.w3.org/2000/svg" width="80px" height="60px"><g><path fill="black" d="M0 0L80 60"/></g></svg>'
+            for name in si.MAPPING:(source/(name+'.svg')).write_text(svg)
+            (theme/'index.theme').write_text('[Icon Theme]\nName=Test\nDirectories=scalable/apps\n')
+            apps=theme/'scalable/apps';apps.mkdir(parents=True)
+            (apps/'file-manager.svg').write_text('unchanged')
+            count=si.apply_symbols(source,theme)
+            self.assertGreater(count,100)
+            dest=theme/'meowalina-symbols'
+            for name in ('network-wireless-symbolic.svg','xsi-audio-volume-high-symbolic.svg','system-search-symbolic.svg'):
+                tree=ET.parse(dest/name)
+                self.assertEqual(tree.getroot().get('viewBox'),'0 0 16 16')
+            self.assertEqual((apps/'file-manager.svg').read_text(),'unchanged')
+            self.assertIn('Directories=meowalina-symbols,scalable/apps',(theme/'index.theme').read_text())
+            with self.assertRaises(ValueError):si.normalize(b'<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>')
 if __name__=='__main__': unittest.main()

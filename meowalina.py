@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Meowalina 0.2.1: user-space Catalina-inspired Cinnamon transformation."""
+"""Meowalina 0.2.2: user-space Catalina-inspired Cinnamon transformation."""
 import argparse
 import ast
 import configparser
@@ -12,6 +12,7 @@ import subprocess
 import tarfile
 import tempfile
 import urllib.request
+from symbolic_icons import apply_symbols, REV as SYMBOL_REV, MAPPING
 
 ROOT = Path(__file__).resolve().parent
 HOME = Path.home()
@@ -31,6 +32,7 @@ PLANK = 'net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/'
 ASSETS = {
     'theme': ('B00merang-Project/macOS-Catalina', 'e138f0ff5340342c5ac09dd5460abe587ac3c2de', ''),
     'icons': ('kem-a/Catalina-reloaded', 'cbc130c1339da759dc23508545d347863f59888d', ''),
+    'symbols': ('brendanballon/sfsymbols-svg', SYMBOL_REV, 'symbols/'),
 }
 LIMIT = 2_000_000_000
 PANEL_CSS = '''
@@ -114,6 +116,10 @@ def fetch(kind, temp):
         root = members[0].name.split('/')[0]
         prefix = root+'/'+sub if sub else root+'/'
         chosen = [m for m in members if m.name.startswith(prefix)]
+        if kind == 'symbols':
+            wanted={prefix+name+'.svg' for name in MAPPING}
+            chosen=[m for m in chosen if m.name in wanted and m.isfile()]
+            if len(chosen)!=len(wanted): raise RuntimeError('Missing SF symbol sources')
         if not chosen or sum(m.size for m in chosen) > 600_000_000:
             raise RuntimeError('Invalid or oversized asset archive')
         # Extract only required subtree, never run upstream installers.
@@ -150,6 +156,14 @@ def prepare_icons(src, dest):
     s=re.sub(r'(?m)^Inherits=.*$', 'Inherits=Mint-Y,Adwaita,hicolor', s, count=1)
     p.write_text(s)
 
+def import_symbols(args, temp, theme):
+    local=getattr(args,'symbols_dir',None)
+    enabled=getattr(args,'sf_symbols',False)
+    if local or enabled:
+        source=Path(local).resolve() if local else fetch('symbols',temp)
+        print('Imported symbolic icon aliases:',apply_symbols(source,theme))
+
+
 def verify_catalina_icons(path):
     """Check critical application aliases resolve to the actual theme artwork."""
     apps=path/'scalable/apps'
@@ -177,6 +191,7 @@ def update_icons(args):
         new=temp/'new'; old=temp/'old'
         prepare_icons(Path(args.icons_dir).resolve() if args.icons_dir else fetch('icons',temp),new)
         verify_catalina_icons(new)
+        import_symbols(args,temp,new)
         if shutil.which('gtk-update-icon-cache'):
             subprocess.run(['gtk-update-icon-cache','-f','-t',str(new)],check=False)
         # Switch away briefly to invalidate GTK's icon-theme cache.
@@ -288,6 +303,7 @@ def install(args):
         copy_theme(Path(args.theme_dir).resolve() if args.theme_dir else fetch('theme',temp),temp/'prepared-theme')
         prepare_icons(Path(args.icons_dir).resolve() if args.icons_dir else fetch('icons',temp),temp/'prepared-icons')
         if not args.icons_dir: verify_catalina_icons(temp/'prepared-icons')
+        import_symbols(args,temp,temp/'prepared-icons')
         size=int(cmd('du','-sb',str(temp)).split()[0])
         if size>1_500_000_000: raise RuntimeError('Staging exceeds 1.5 GB safety budget')
         if args.check_only:
@@ -312,7 +328,7 @@ def install(args):
             changes.append((PLANK,k,v))
         old=[(s,k,get(s,k)) for s,k,_ in changes]
         STATE.mkdir(parents=True)
-        state={'version':'0.2.1','settings':old,'created':[]}
+        state={'version':'0.2.2','settings':old,'created':[]}
         save(state)
         try:
             def own(path, source=None):
@@ -339,7 +355,7 @@ def install(args):
     if not args.no_launch:
         try: subprocess.Popen(['plank'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
         except OSError: print('Plank could not launch; start it from the menu.')
-    print('Meowalina 0.2 installed. Reboot or restart Cinnamon if the applets need refreshing.')
+    print('Meowalina 0.2.2 installed. Reboot or restart Cinnamon if the applets need refreshing.')
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
@@ -348,6 +364,9 @@ def main():
     p.add_argument('--no-launch',action='store_true')
     p.add_argument('--theme-dir')
     p.add_argument('--icons-dir')
+    symbols=p.add_mutually_exclusive_group()
+    symbols.add_argument('--sf-symbols',action='store_true',help='Import pinned third-party Apple SVG exports for personal use where permitted')
+    symbols.add_argument('--symbols-dir',help='Import a local authorized SVG directory')
     args=p.parse_args()
     if args.action=='uninstall': rollback()
     elif args.action=='icons': update_icons(args)
