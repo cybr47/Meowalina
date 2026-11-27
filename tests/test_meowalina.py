@@ -118,4 +118,24 @@ class Tests(unittest.TestCase):
             self.assertEqual((apps/'file-manager.svg').read_text(),'unchanged')
             self.assertIn('Directories=meowalina-symbols,scalable/apps',(theme/'index.theme').read_text())
             with self.assertRaises(ValueError):si.normalize(b'<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>')
+    def test_panel_states(self):
+        import symbolic_icons as si
+        import xml.etree.ElementTree as ET
+        icons=si.panel_symbols()
+        for level in range(0,101,10):
+            for suffix in ('','-charging'):
+                name=f'xsi-battery-level-{level}{suffix}-symbolic.svg'
+                self.assertEqual(ET.fromstring(icons[name]).get('viewBox'),'0 0 16 16')
+        self.assertNotEqual(icons['xsi-network-wireless-signal-weak-symbolic.svg'],icons['xsi-network-wireless-signal-excellent-symbolic.svg'])
+        self.assertNotEqual(icons['xsi-battery-level-10-symbolic.svg'],icons['xsi-battery-level-100-symbolic.svg'])
+    def test_panel_size_preserves_other_zones(self):
+        import ast,json
+        raw=repr(json.dumps([{'panelId':1,'left':22,'center':20,'right':24},{'panelId':2,'right':32}]))
+        rows=json.loads(ast.literal_eval(m.panel_icon_sizes(raw,1)))
+        self.assertEqual(rows,[{'panelId':1,'left':22,'center':20,'right':16},{'panelId':2,'right':32}])
+    def test_lockscreen_presets_are_visual_only(self):
+        import lockscreen
+        for preset in lockscreen.PRESETS.values():
+            self.assertTrue(set(preset)<=set(lockscreen.KEYS))
+        self.assertFalse({'lock-enabled','lock-delay','custom-screensaver-command','idle-activation-enabled'}&set(lockscreen.KEYS))
 if __name__=='__main__': unittest.main()

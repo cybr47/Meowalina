@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Meowalina 0.2.2: user-space Catalina-inspired Cinnamon transformation."""
+"""Meowalina 0.3: user-space Catalina-inspired Cinnamon transformation."""
 import argparse
 import ast
 import configparser
@@ -41,6 +41,7 @@ PANEL_CSS = '''
 #panel .applet-box { color: #252525; background-color: transparent; border: 0; box-shadow: none; padding: 0 5px; }
 #panel .applet-box:hover { background-color: rgba(0,0,0,0.08); }
 #panel .applet-label, #panel .applet-icon { color: #252525; }
+#panel .system-status-icon { color: #252525; }
 #panel .meowalina-title .applet-label { font-weight: bold; }
 #panel .meowalina-clock .applet-label { font-weight: normal; font-size: 13px; }
 '''
@@ -56,6 +57,16 @@ def setkey(schema, key, value):
 
 def array(value):
     return ast.literal_eval(value.removeprefix('@as '))
+
+def panel_icon_sizes(raw, panel_id):
+    sizes=json.loads(ast.literal_eval(raw))
+    if not isinstance(sizes,list):raise ValueError('Invalid panel sizes')
+    row=next((x for x in sizes if x.get('panelId')==panel_id),None)
+    if row is None:
+        row={'panelId':panel_id,'left':16,'center':16,'right':16};sizes.append(row)
+    row['right']=16
+    return repr(json.dumps(sizes))
+
 
 def panel_plan(panels, applets, heights, hides, next_id):
     if not panels:
@@ -326,9 +337,16 @@ def install(args):
                     'icon-size':'48','zoom-enabled':'true','zoom-percent':'150','pinned-only':'false',
                     'current-workspace-only':'false','hide-mode':repr('intelligent'),'gap-size':'0'}.items():
             changes.append((PLANK,k,v))
+        # Preserve other panels' icon-size configuration.
+        selected=next((x for x in plan[0] if x.split(':')[1:]==['0','top']),plan[0][0])
+        try:
+            raw=get(CIN,'panel-zone-symbolic-icon-sizes')
+            changes.append((CIN,'panel-zone-symbolic-icon-sizes',panel_icon_sizes(raw,int(selected.split(':')[0]))))
+        except (ValueError,TypeError,subprocess.CalledProcessError):
+            print('Panel icon-size setting unavailable; retaining current sizes.')
         old=[(s,k,get(s,k)) for s,k,_ in changes]
         STATE.mkdir(parents=True)
-        state={'version':'0.2.2','settings':old,'created':[]}
+        state={'version':'0.3','settings':old,'created':[]}
         save(state)
         try:
             def own(path, source=None):
@@ -341,6 +359,7 @@ def install(args):
             own(THEME,temp/'prepared-theme')
             own(ICONS,temp/'prepared-icons')
             own(DOCK); (DOCK/'dock.theme').write_text(dock_theme())
+            shutil.copy2(ROOT/'lockscreen.py',STATE/'lockscreen.py')
             for uuid in (TITLE,CLOCK,CONTROL): own(APPLETS/uuid,ROOT/'applets'/uuid)
             clock_css=APPLETS/CLOCK/'stylesheet.css'
             clock_css.write_text(clock_css.read_text()+'\n.meowalina-clock .applet-label { font-family: "'+clock_font()+'"; }\n')
@@ -355,11 +374,11 @@ def install(args):
     if not args.no_launch:
         try: subprocess.Popen(['plank'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
         except OSError: print('Plank could not launch; start it from the menu.')
-    print('Meowalina 0.2.2 installed. Reboot or restart Cinnamon if the applets need refreshing.')
+    print('Meowalina 0.3 installed. Reboot or restart Cinnamon if the applets need refreshing.')
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('action',choices=['install','uninstall','icons'])
+    p.add_argument('action',choices=['install','uninstall','icons','lockscreen'])
     p.add_argument('--check-only',action='store_true')
     p.add_argument('--no-launch',action='store_true')
     p.add_argument('--theme-dir')
@@ -370,6 +389,8 @@ def main():
     args=p.parse_args()
     if args.action=='uninstall': rollback()
     elif args.action=='icons': update_icons(args)
+    elif args.action=='lockscreen':
+        subprocess.run(['/usr/bin/python3',str(STATE/'lockscreen.py')],check=True)
     else: install(args)
 
 if __name__=='__main__':

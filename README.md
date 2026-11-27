@@ -1,6 +1,6 @@
 # Meowalina — Catalina-inspired Cinnamon transformation
 
-Development preview 0.2.2 for Linux Mint 22.3 Zena / Cinnamon 6.6 / X11 / Plank Reloaded 0.11.178. Designed for persistent live USB use with a 2 GB staging budget. Not an Apple product or a pixel-perfect clone.
+Development preview 0.3 for Linux Mint 22.3 Zena / Cinnamon 6.6 / X11 / Plank Reloaded 0.11.178. Designed for persistent live USB use with a 2 GB staging budget. Not an Apple product or a pixel-perfect clone.
 
 ## Install or upgrade
 
@@ -24,9 +24,15 @@ Run `bash update-icons.sh` to replace the installed Cocoa pack without reinstall
 
 ## Optional SF symbol import
 
-For personal use where authorized, run `bash install.sh --sf-symbols` to import the pinned SVG export from [sfsymbols-svg](https://github.com/brendanballon/sfsymbols-svg/tree/97cfe9934f0795e8d179bf88b966ad759afbc0b0), or `bash install.sh --symbols-dir /path/to/symbols` for local files. The export has no verified redistribution license; Meowalina does not bundle or relicense it. The importer maps monochrome status and action icons into the existing Freedesktop theme, including Cinnamon xsi aliases. Coloured app icons and folder artwork remain unchanged. Unmapped and hardcoded icons retain existing artwork. Bluetooth has no matching glyph in the source. An icon-only import is also available via `bash update-icons.sh --sf-symbols`.
+For personal use where authorized, run `bash install.sh --sf-symbols` to import the pinned SVG export from [sfsymbols-svg](https://github.com/brendanballon/sfsymbols-svg/tree/97cfe9934f0795e8d179bf88b966ad759afbc0b0), or `bash install.sh --symbols-dir /path/to/symbols` for local files. The export has no verified redistribution license; Meowalina does not bundle or relicense it. The importer maps monochrome status and action icons into the existing Freedesktop theme, including Cinnamon xsi aliases. Coloured app icons and folder artwork remain unchanged. Unmapped and hardcoded icons retain existing artwork. Bluetooth uses a custom monochrome glyph, and battery / Wi-Fi signal states use original matching vector shapes. An icon-only import is also available via `bash update-icons.sh --sf-symbols`.
+
+## Lock screen settings (0.3)
+
+Open Control Centre → Lock Screen Settings, or run `python3 meowalina.py lockscreen` from the extracted installer. The GTK preferences window supports Catalina, modern macOS and minimal presets, custom clock/date/message fonts and formats, idle clock visibility, floating widgets, media controls, album artwork and the native info panel. Apply or Apply & Lock uses the original Cinnamon locker. Changes are saved in the existing rollback state and restored on uninstall. No native authentication, locking, or system code is altered. Native Cinnamon controls placement, wallpaper, white clock colour and unlock layout; the preview is typography only. No independent wallpaper or blur is implemented.
 
 ## What's new
+
+- Complete native battery level and charging aliases, distinct Wi-Fi strength icons and custom Bluetooth styling when the SF import is enabled; right panel symbolic icons set to 16px where supported.
 
 - Control Centre tiles fill the available width, Wi-Fi displays the active SSID or disconnected state, headings align icon and label, and System Settings no longer has an ellipsis. Radio refreshes while open and subprocesses have a timeout.
 

@@ -70,6 +70,9 @@ class Control extends Applet.IconApplet {
         const settings=new PopupMenu.PopupMenuItem('System Settings');
         settings.connect('activate',()=>this.open());
         this.menu.addMenuItem(settings);
+        const lockSettings=new PopupMenu.PopupMenuItem('Lock Screen Settings');
+        lockSettings.connect('activate',()=>{this.menu.close();Util.spawn(['/usr/bin/python3',GLib.build_filenamev([GLib.get_user_data_dir(),'meowalina','lockscreen.py'])]);});
+        this.menu.addMenuItem(lockSettings);
         this.menu.connect('open-state-changed',(_,open)=>{
             if(open){
                 this.refreshBrightness();this.refreshVolume();this.refreshRadio('wifi');this.refreshRadio('bluetooth');

@@ -10,7 +10,7 @@ jobs:
       - name: Validate scripts and applets
         run: |
           bash -n install.sh uninstall.sh update-icons.sh
-          python3 -m py_compile meowalina.py symbolic_icons.py
+          python3 -m py_compile meowalina.py symbolic_icons.py lockscreen.py
           for f in applets/*/applet.js; do node --check "$f"; done
           for f in applets/*/metadata.json; do python3 -m json.tool "$f" >/dev/null; done
       - name: Mocked installation, upgrade and rollback tests
@@ -32,6 +32,7 @@ jobs:
             update-icons.sh
             meowalina.py
             symbolic_icons.py
+            lockscreen.py
             applets/
             README.md
             LICENSE

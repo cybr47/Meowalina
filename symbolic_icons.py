@@ -111,6 +111,45 @@ def normalize(data):
     for child in root: group.append(child)
     return ET.tostring(result,encoding='utf-8',xml_declaration=True)
 
+
+def panel_symbols():
+    """Native applets need every signal/charging state, not only full icons."""
+    out={}
+    def svg(body):
+        return ('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><g fill="#2e3436">'+body+'</g></svg>').encode()
+    def add(name, body):
+        for prefix in ('','xsi-'):
+            out[prefix+name+'-symbolic.svg']=svg(body)
+    for level in range(0,101,10):
+        for charge in (False,True):
+            body='<rect x=".7" y="4.4" width="13" height="7.2" rx="2" fill="none" stroke="#2e3436" stroke-width="1.1"/><rect x="14.5" y="6.5" width="1" height="3" rx=".45"/>'
+            if charge:
+                # Keep the percentage readable beneath the lightning mark.
+                if level:body+=f'<rect x="2.1" y="5.8" width="{10.2*level/100:.2f}" height="4.4" rx=".7" opacity=".45"/>'
+                body+='<path d="M8.7 3.3 5 8.6h2.7l-.5 4.1 4-5.8H8.3z"/>'
+            elif level:
+                body+=f'<rect x="2.1" y="5.8" width="{10.2*level/100:.2f}" height="4.4" rx=".7"/>'
+            add(f'battery-level-{level}'+('-charging' if charge else ''),body)
+            if level==100 and charge:add('battery-level-100-charged',body)
+            if not charge:
+                for name,percent in {'battery-empty':0,'battery-caution':10,'battery-low':20,'battery-good':60,'battery-full':100,'battery':100}.items():
+                    if level==percent:add(name,body)
+            elif level in (0,10,20,60,100):
+                name={0:'empty',10:'caution',20:'low',60:'good',100:'full'}[level]
+                add('battery-'+name+'-charging',body)
+    add('battery-ac','<path d="M9 1.5 3.6 8.5H7l-.5 6 5.9-8H9.1z"/>')
+    add('battery-missing','<rect x=".7" y="4.4" width="13" height="7.2" rx="2" fill="none" stroke="#2e3436" stroke-width="1.1"/><path d="M5.4 6.2 9 9.8m0-3.6L5.4 9.8" stroke="#2e3436" stroke-width="1.2"/>')
+    # Draw a separate Wi-Fi state for each real signal level; inactive arcs are dim.
+    for name,n in [('none',0),('weak',1),('ok',2),('good',3),('excellent',4)]:
+        parts=['<circle cx="8" cy="12.8" r="1.05" opacity="%s"/>' % ('1' if n else '.28')]
+        for index,d in enumerate(('M5.4 10.1 Q8 7.6 10.6 10.1','M3.2 7.8 Q8 3.6 12.8 7.8','M1.2 5.4 Q8 -.4 14.8 5.4'),2):
+            parts.append(f'<path d="{d}" fill="none" stroke="#2e3436" stroke-width="1.45" stroke-linecap="round" opacity="{1 if n>=index else .28}"/>')
+        add('network-wireless-signal-'+name,''.join(parts))
+    for name in ('bluetooth','bluetooth-active'):
+        add(name,'<path d="M7.7 1.3v13.4l4-3.7-7.5-6.8m3.5-2.9 4 3.7-7.5 6.8" stroke="#2e3436" stroke-width="1.35" fill="none" stroke-linecap="round" stroke-linejoin="round"/>')
+    add('bluetooth-disabled','<path d="M7.7 1.3v13.4l4-3.7-7.5-6.8m3.5-2.9 4 3.7-7.5 6.8" stroke="#2e3436" stroke-width="1.35" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity=".4"/><path d="M2 2l12 12" stroke="#2e3436" stroke-width="1.3"/>')
+    return out
+
 def apply_symbols(source, theme):
     source=Path(source)
     if (source/'symbols').is_dir():source=source/'symbols'
@@ -122,11 +161,16 @@ def apply_symbols(source, theme):
             prepared[alias+'-symbolic.svg']=content
             # Cinnamon's built-in applets use xsi- prefixed symbolic names.
             prepared['xsi-'+alias+'-symbolic.svg']=content
+    prepared.update(panel_symbols())
     directory='meowalina-symbols'
     target=theme/directory
     target.mkdir(exist_ok=True)
     for name, content in prepared.items():
         (target/name).write_bytes(content)
+        # XApp/St may request a bare xsi name rather than a symbolic suffix.
+        # Keep these aliases monochrome; do not overwrite colourful app icons.
+        if name.startswith('xsi-'):
+            (target/name.replace('-symbolic.svg','.svg')).write_bytes(content)
     # Override existing matching symbolic assets too, including HiDPI variants.
     # Never touch coloured application icons or follow symlinked directories.
     for folder in (theme/'symbolic',theme/'symbolic@2x'):
