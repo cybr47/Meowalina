@@ -139,4 +139,33 @@ class Tests(unittest.TestCase):
         for preset in lockscreen.PRESETS.values():
             self.assertTrue(set(preset)<=set(lockscreen.KEYS))
         self.assertFalse({'lock-enabled','lock-delay','custom-screensaver-command','idle-activation-enabled'}&set(lockscreen.KEYS))
+    def test_exact_battery_fill_and_wifi_spacing(self):
+        import symbolic_icons as si
+        import xml.etree.ElementTree as ET
+        ns={'s':si.SVG}
+        icons=si.panel_symbols()
+        for level in range(101):
+            for suffix in ('','-charging'):
+                name=f'meowalina-battery-{level}{suffix}-symbolic.svg'
+                tree=ET.fromstring(icons[name])
+                if level:
+                    fill=tree.findall('.//s:rect',ns)[2]
+                    self.assertAlmostEqual(float(fill.get('width')),10.1*level/100,places=3)
+                else:
+                    self.assertEqual(len(tree.findall('.//s:rect',ns)),2)
+        wifi=ET.fromstring(icons['xsi-network-wireless-signal-excellent-symbolic.svg'])
+        arcs=wifi.findall('.//s:path',ns)
+        self.assertEqual(len(arcs),3)
+        radii=[float(a.get('d').split(' A')[1].split()[0]) for a in arcs]
+        self.assertEqual(radii,[3.5,6.5,9.5])
+        self.assertTrue(all(b-a>1.2 for a,b in zip(radii,radii[1:])))
+    def test_panel_icons_without_sf(self):
+        import symbolic_icons as si
+        with tempfile.TemporaryDirectory() as d:
+            theme=Path(d)
+            (theme/'index.theme').write_text('[Icon Theme]\nName=Test\nDirectories=scalable/apps\n')
+            si.apply_symbols(None,theme)
+            icons=theme/'meowalina-symbols'
+            self.assertTrue((icons/'meowalina-battery-66-symbolic.svg').exists())
+            self.assertFalse((icons/'meowalina-control-symbolic.svg').exists())
 if __name__=='__main__': unittest.main()

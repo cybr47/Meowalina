@@ -1,6 +1,6 @@
 # Meowalina — Catalina-inspired Cinnamon transformation
 
-Development preview 0.3 for Linux Mint 22.3 Zena / Cinnamon 6.6 / X11 / Plank Reloaded 0.11.178. Designed for persistent live USB use with a 2 GB staging budget. Not an Apple product or a pixel-perfect clone.
+Development preview 0.3.1 for Linux Mint 22.3 Zena / Cinnamon 6.6 / X11 / Plank Reloaded 0.11.178. Designed for persistent live USB use with a 2 GB staging budget. Not an Apple product or a pixel-perfect clone.
 
 ## Install or upgrade
 
@@ -29,6 +29,10 @@ For personal use where authorized, run `bash install.sh --sf-symbols` to import 
 ## Lock screen settings (0.3)
 
 Open Control Centre → Lock Screen Settings, or run `python3 meowalina.py lockscreen` from the extracted installer. The GTK preferences window supports Catalina, modern macOS and minimal presets, custom clock/date/message fonts and formats, idle clock visibility, floating widgets, media controls, album artwork and the native info panel. Apply or Apply & Lock uses the original Cinnamon locker. Changes are saved in the existing rollback state and restored on uninstall. No native authentication, locking, or system code is altered. Native Cinnamon controls placement, wallpaper, white clock colour and unlock layout; the preview is typography only. No independent wallpaper or blur is implemented.
+
+## Status icon fix (0.3.1)
+
+The original horizontal battery artwork and corrected Wi-Fi signal arcs are now installed even without `--sf-symbols`. When Control Centre is active, it wraps the native Cinnamon power applet's single-device `showDeviceInPanel` method to use the exact reported percentage (0–100) instead of a generic full icon. Native menu, tooltip, battery data and power controls are retained. The wrapper is restored when Control Centre is removed. Multi-device summary mode still uses native theme aliases. No new daemon or ongoing polling. The optional SF Control Centre glyph is loaded directly from the installed icon file (`switch.2`). Without SF Symbols, the original project glyph is used. Restart Cinnamon or reboot after upgrading to reload the applet code.
 
 ## What's new
 

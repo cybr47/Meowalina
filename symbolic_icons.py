@@ -120,17 +120,23 @@ def panel_symbols():
     def add(name, body):
         for prefix in ('','xsi-'):
             out[prefix+name+'-symbolic.svg']=svg(body)
-    for level in range(0,101,10):
+    for level in range(101):
         for charge in (False,True):
-            body='<rect x=".7" y="4.4" width="13" height="7.2" rx="2" fill="none" stroke="#2e3436" stroke-width="1.1"/><rect x="14.5" y="6.5" width="1" height="3" rx=".45"/>'
+            body='<rect x=".8" y="4.3" width="12.8" height="7.4" rx="1.8" fill="none" stroke="#2e3436" stroke-width="1"/><rect x="14.3" y="6.4" width="1" height="3.2" rx=".45"/>'
+            if level:
+                body+=f'<rect x="2.15" y="5.65" width="{10.1*level/100:.3f}" height="4.7" rx=".55"'+(' opacity=".43"' if charge else '')+'/>'
             if charge:
-                # Keep the percentage readable beneath the lightning mark.
-                if level:body+=f'<rect x="2.1" y="5.8" width="{10.2*level/100:.2f}" height="4.4" rx=".7" opacity=".45"/>'
-                body+='<path d="M8.7 3.3 5 8.6h2.7l-.5 4.1 4-5.8H8.3z"/>'
-            elif level:
-                body+=f'<rect x="2.1" y="5.8" width="{10.2*level/100:.2f}" height="4.4" rx=".7"/>'
-            add(f'battery-level-{level}'+('-charging' if charge else ''),body)
-            if level==100 and charge:add('battery-level-100-charged',body)
+                body+='<path d="M8.8 3.8 5.4 8.3h2.5l-.5 3.9 3.4-5.0H8.3z"/>'
+            suffix='-charging' if charge else ''
+            # Unique per-percentage paths for the native power applet override.
+            out[f'meowalina-battery-{level}{suffix}-symbolic.svg']=svg(body)
+            if level%10:continue
+            add(f'battery-level-{level}'+suffix,body)
+            if charge:
+                add(f'battery-level-{level}-plugged-in',body)
+            if level==100 and charge:
+                add('battery-level-100-charged',body)
+                add('battery-full-charged',body)
             if not charge:
                 for name,percent in {'battery-empty':0,'battery-caution':10,'battery-low':20,'battery-good':60,'battery-full':100,'battery':100}.items():
                     if level==percent:add(name,body)
@@ -139,11 +145,14 @@ def panel_symbols():
                 add('battery-'+name+'-charging',body)
     add('battery-ac','<path d="M9 1.5 3.6 8.5H7l-.5 6 5.9-8H9.1z"/>')
     add('battery-missing','<rect x=".7" y="4.4" width="13" height="7.2" rx="2" fill="none" stroke="#2e3436" stroke-width="1.1"/><path d="M5.4 6.2 9 9.8m0-3.6L5.4 9.8" stroke="#2e3436" stroke-width="1.2"/>')
-    # Draw a separate Wi-Fi state for each real signal level; inactive arcs are dim.
+    # Three concentric circular arcs, all centred on the dot. The radial
+    # separation (3px) exceeds the 1.2px stroke, including round endpoints.
     for name,n in [('none',0),('weak',1),('ok',2),('good',3),('excellent',4)]:
-        parts=['<circle cx="8" cy="12.8" r="1.05" opacity="%s"/>' % ('1' if n else '.28')]
-        for index,d in enumerate(('M5.4 10.1 Q8 7.6 10.6 10.1','M3.2 7.8 Q8 3.6 12.8 7.8','M1.2 5.4 Q8 -.4 14.8 5.4'),2):
-            parts.append(f'<path d="{d}" fill="none" stroke="#2e3436" stroke-width="1.45" stroke-linecap="round" opacity="{1 if n>=index else .28}"/>')
+        parts=['<circle cx="8" cy="12.8" r="1.05" opacity="%s"/>' % ('1' if n else '.25')]
+        for index,radius in enumerate((3.5,6.5,9.5),2):
+            d=radius*math.sqrt(.5)
+            path=f'M{8-d:.3f} {12.8-d:.3f} A{radius} {radius} 0 0 1 {8+d:.3f} {12.8-d:.3f}'
+            parts.append(f'<path d="{path}" fill="none" stroke="#2e3436" stroke-width="1.2" stroke-linecap="round" opacity="{1 if n>=index else .25}"/>')
         add('network-wireless-signal-'+name,''.join(parts))
     for name in ('bluetooth','bluetooth-active'):
         add(name,'<path d="M7.7 1.3v13.4l4-3.7-7.5-6.8m3.5-2.9 4 3.7-7.5 6.8" stroke="#2e3436" stroke-width="1.35" fill="none" stroke-linecap="round" stroke-linejoin="round"/>')
@@ -151,11 +160,12 @@ def panel_symbols():
     return out
 
 def apply_symbols(source, theme):
-    source=Path(source)
-    if (source/'symbols').is_dir():source=source/'symbols'
+    if source is not None:
+        source=Path(source)
+        if (source/'symbols').is_dir():source=source/'symbols'
     theme=Path(theme)
     prepared={}
-    for name, aliases in MAPPING.items():
+    for name, aliases in (MAPPING.items() if source is not None else []):
         content=normalize((source/(name+'.svg')).read_bytes())
         for alias in aliases.split():
             prepared[alias+'-symbolic.svg']=content

@@ -20,7 +20,9 @@ jobs:
       - name: Verify optional symbol import with pinned upstream SVGs
         run: bash install.sh --check-only --sf-symbols
       - name: Validate SSID parser
-        run: node tests/test_ssid.js
+        run: |
+          node tests/test_ssid.js
+          node tests/test_battery.js
       - name: Validate target GSettings schemas
         run: python3 tests/check_upstream.py
       - name: Smoke test native GTK lock screen settings

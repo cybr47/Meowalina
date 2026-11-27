@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Meowalina 0.3: user-space Catalina-inspired Cinnamon transformation."""
+"""Meowalina 0.3.1: user-space Catalina-inspired Cinnamon transformation."""
 import argparse
 import ast
 import configparser
@@ -175,6 +175,9 @@ def import_symbols(args, temp, theme):
     if local or enabled:
         source=Path(local).resolve() if local else fetch('symbols',temp)
         print('Imported symbolic icon aliases:',apply_symbols(source,theme))
+    else:
+        # Original status artwork is independent of the optional Apple SVG import.
+        print('Installed native status icon fixes:',apply_symbols(None,theme))
 
 
 def verify_catalina_icons(path):
@@ -348,7 +351,7 @@ def install(args):
             print('Panel icon-size setting unavailable; retaining current sizes.')
         old=[(s,k,get(s,k)) for s,k,_ in changes]
         STATE.mkdir(parents=True)
-        state={'version':'0.3','settings':old,'created':[]}
+        state={'version':'0.3.1','settings':old,'created':[]}
         save(state)
         try:
             def own(path, source=None):
@@ -376,7 +379,7 @@ def install(args):
     if not args.no_launch:
         try: subprocess.Popen(['plank'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
         except OSError: print('Plank could not launch; start it from the menu.')
-    print('Meowalina 0.3 installed. Reboot or restart Cinnamon if the applets need refreshing.')
+    print('Meowalina 0.3.1 installed. Reboot or restart Cinnamon if the applets need refreshing.')
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)

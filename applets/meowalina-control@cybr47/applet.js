@@ -13,13 +13,48 @@ function activeSsid(output){
     const line=output.split(/\r?\n/).find(s=>s.startsWith('yes:'));
     return line ? line.slice(4) : '';
 }
+// Use the native applet's device tuple, not a second battery service or timer.
+// The battery/UPS kind and charge state values come from UPower.
+function batteryFile(device){
+    if(!Array.isArray(device)||![2,3].includes(device[3]))return null;
+    const percent=device[5],state=device[6];
+    if(typeof percent!=='number'||!Number.isFinite(percent)||percent<0||percent>100||state===0)return null;
+    const level=Math.round(percent);
+    const charging=state===1||state===5;
+    return 'meowalina-battery-'+level+(charging?'-charging':'')+'-symbolic.svg';
+}
+function wrapBattery(instance, root){
+    const original=instance.showDeviceInPanel;
+    if(typeof original!=='function')return null;
+    const wrapped=function(device){
+        const result=original.apply(this,arguments);
+        try{
+            const name=batteryFile(device);
+            if(!name)return result;
+            const path=GLib.build_filenamev([root,name]);
+            if(!GLib.file_test(path,GLib.FileTest.IS_REGULAR))return result;
+            const gicon=this._applet_icon&&this._applet_icon.gicon;
+            if(!gicon||typeof gicon.get_file!=='function'||gicon.get_file().get_path()!==path)
+                this.set_applet_icon_symbolic_path(path);
+        }catch(e){global.logError(e);}
+        return result;
+    };
+    instance.showDeviceInPanel=wrapped;
+    return {instance,original,wrapped};
+}
 class Control extends Applet.IconApplet {
     constructor(metadata,orientation,height,id){
         super(orientation,height,id);
         this.alive=true;
-        const Gtk=imports.gi.Gtk;
-        if(Gtk.IconTheme.get_default().has_icon('meowalina-control-symbolic'))this.set_applet_icon_symbolic_name('meowalina-control-symbolic');
-        else this.set_applet_icon_path(metadata.path+'/icon.svg');
+        this.symbolRoot=GLib.build_filenamev([GLib.get_user_data_dir(),'icons','Meowalina-Icons','meowalina-symbols']);
+        const sfControl=GLib.build_filenamev([this.symbolRoot,'meowalina-control-symbolic.svg']);
+        if(GLib.file_test(sfControl,GLib.FileTest.IS_REGULAR))
+            this.set_applet_icon_symbolic_path(sfControl);
+        else this.set_applet_icon_symbolic_path(metadata.path+'/icon.svg');
+        this.batteryHooks=[];
+        this.batteryAttempts=0;
+        this.batterySettingsId=global.settings.connect('changed::enabled-applets',()=>this.queueBatteryHooks());
+        this.queueBatteryHooks();
         this.set_applet_tooltip('Control Centre');
         this.manager=new PopupMenu.PopupMenuManager(this);
         this.menu=new Applet.AppletPopupMenu(this,orientation);
@@ -192,8 +227,51 @@ class Control extends Applet.IconApplet {
         this.volume.setValue(sink.volume/this.mixer.get_vol_max_norm());
         this.mute.setToggleState(sink.is_muted);
     }
+    queueBatteryHooks(){
+        if(!this.alive)return;
+        if(this.batteryTimer)Mainloop.source_remove(this.batteryTimer);
+        this.batteryAttempts=0;
+        // Allow applet manager to finish creating native instances first.
+        this.batteryTimer=Mainloop.timeout_add_seconds(1,()=>{
+            if(!this.alive){this.batteryTimer=0;return false;}
+            const manager=imports.ui.appletManager;
+            const instances=manager.getRunningInstancesForUuid('power@cinnamon.org');
+            for(const h of this.batteryHooks.slice()){
+                if(!instances.includes(h.instance)){
+                    if(h.instance.showDeviceInPanel===h.wrapped)h.instance.showDeviceInPanel=h.original;
+                    this.batteryHooks.splice(this.batteryHooks.indexOf(h),1);
+                }
+            }
+            for(const instance of instances){
+                if(this.batteryHooks.some(h=>h.instance===instance))continue;
+                const h=wrapBattery(instance,this.symbolRoot);
+                if(h){
+                    this.batteryHooks.push(h);
+                    // Repaint the current primary device once via the native refresh.
+                    if(typeof instance._devicesChanged==='function')instance._devicesChanged();
+                }
+            }
+            if(instances.length||++this.batteryAttempts>=5){this.batteryTimer=0;return false;}
+            return true;
+        });
+    }
+    removeBatteryHooks(){
+        if(this.batteryTimer){Mainloop.source_remove(this.batteryTimer);this.batteryTimer=0;}
+        if(this.batterySettingsId){global.settings.disconnect(this.batterySettingsId);this.batterySettingsId=0;}
+        for(const h of this.batteryHooks){
+            if(h.instance.showDeviceInPanel===h.wrapped){
+                h.instance.showDeviceInPanel=h.original;
+                try{
+                    // Force the native applet to restore its icon on the next refresh.
+                    h.instance.panel_icon_name='';
+                    if(typeof h.instance._devicesChanged==='function')h.instance._devicesChanged();
+                }catch(e){global.logError(e);}
+            }
+        }
+        this.batteryHooks=[];
+    }
     on_applet_clicked(){this.menu.toggle();}
-    on_applet_removed_from_panel(){this.alive=false;if(this.refreshTimer)Mainloop.source_remove(this.refreshTimer);if(this.mixer)this.mixer.close();this.menu.destroy();}
+    on_applet_removed_from_panel(){this.alive=false;this.removeBatteryHooks();if(this.refreshTimer)Mainloop.source_remove(this.refreshTimer);if(this.mixer)this.mixer.close();this.menu.destroy();}
 }
 function main(metadata,orientation,height,id){return new Control(metadata,orientation,height,id);}
 
