@@ -4,3 +4,6 @@
 .meowalina-tile { background-color: rgba(120,120,128,0.14); border-radius: 9px; padding: 9px; min-width: 88px; color: #222; }
 .meowalina-tile:hover { background-color: rgba(120,120,128,0.25); }
 .meowalina-tile-content { spacing: 5px; }
+
+.meowalina-tile:checked { background-color: rgba(0,122,255,0.23); }
+.meowalina-tile-status { font-size: 11px; color: #555; }
