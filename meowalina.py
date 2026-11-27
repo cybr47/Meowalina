@@ -26,6 +26,7 @@ APPLETS = DATA / 'cinnamon/applets'
 TITLE = 'meowalina-title@cybr47'
 CLOCK = 'meowalina-clock@cybr47'
 CONTROL = 'meowalina-control@cybr47'
+SEARCH = 'meowalina-search@cybr47'
 AUTOSTART = CONFIG / 'autostart/meowalina-plank.desktop'
 CIN = 'org.cinnamon'
 PLANK = 'net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/'
@@ -82,7 +83,7 @@ def panel_plan(panels, applets, heights, hides, next_id):
         return [s for s in items if not s.startswith(pid + ':')] + [pid + ':' + value]
     rows = [x.split(':') for x in applets]
     menu_ids = {'menu@cinnamon.org','classic-menu@fredcw'}
-    excluded = menu_ids | {TITLE,CLOCK,CONTROL,'calendar@cinnamon.org',
+    excluded = menu_ids | {TITLE,CLOCK,CONTROL,SEARCH,'calendar@cinnamon.org',
         'grouped-window-list@cinnamon.org','window-list@cinnamon.org',
         'panel-launchers@cinnamon.org','separator@cinnamon.org',
         'maximus-window-title@klangman','MaximusWindowTitle@klangman',
@@ -108,7 +109,8 @@ def panel_plan(panels, applets, heights, hides, next_id):
     end = max([-1] + [int(r.split(':')[2]) for r in kept if r.startswith(panel+':right:')]) + 1
     control = [panel,'right',str(end),CONTROL,str(next_id)]
     clock = [panel,'right',str(end+1),CLOCK,str(next_id+1)]
-    return newpanels, [':'.join(menu),':'.join(title)]+kept+[':'.join(control),':'.join(clock)], replace(heights,'24'), replace(hides,'false'), next_id+2
+    search = [panel,'right',str(end+2),SEARCH,str(next_id+2)]
+    return newpanels, [':'.join(menu),':'.join(title)]+kept+[':'.join(control),':'.join(clock),':'.join(search)], replace(heights,'24'), replace(hides,'false'), next_id+3
 
 def fetch(kind, temp):
     repo, rev, sub = ASSETS[kind]
@@ -259,7 +261,7 @@ def save(state):
     tmp.write_text(json.dumps(state,indent=2)); tmp.replace(STATE/'state.json')
 
 def owned_paths():
-    return (THEME,ICONS,DOCK,APPLETS/TITLE,APPLETS/CLOCK,APPLETS/CONTROL,
+    return (THEME,ICONS,DOCK,APPLETS/TITLE,APPLETS/CLOCK,APPLETS/CONTROL,APPLETS/SEARCH,
             AUTOSTART, HOME/'.config/autostart/meowalina-plank.desktop')
 
 def rollback():
@@ -360,7 +362,7 @@ def install(args):
             own(ICONS,temp/'prepared-icons')
             own(DOCK); (DOCK/'dock.theme').write_text(dock_theme())
             shutil.copy2(ROOT/'lockscreen.py',STATE/'lockscreen.py')
-            for uuid in (TITLE,CLOCK,CONTROL): own(APPLETS/uuid,ROOT/'applets'/uuid)
+            for uuid in (TITLE,CLOCK,CONTROL,SEARCH): own(APPLETS/uuid,ROOT/'applets'/uuid)
             clock_css=APPLETS/CLOCK/'stylesheet.css'
             clock_css.write_text(clock_css.read_text()+'\n.meowalina-clock .applet-label { font-family: "'+clock_font()+'"; }\n')
             if not startup_exists():

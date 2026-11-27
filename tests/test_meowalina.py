@@ -19,7 +19,8 @@ class Tests(unittest.TestCase):
         self.assertFalse(any('grouped-window-list' in x or 'calendar@cinnamon' in x for x in a))
         self.assertEqual(sum(m.CONTROL in x for x in a),1)
         self.assertEqual(sum(m.CLOCK in x for x in a),1)
-        self.assertEqual(n,10)
+        self.assertEqual(sum(m.SEARCH in x for x in a),1)
+        self.assertEqual(n,11)
     def test_empty_array(self):
         self.assertEqual(m.array('@as []'),[])
     def test_indicator(self):

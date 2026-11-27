@@ -1,0 +1,7 @@
+{
+  "uuid": "meowalina-search@cybr47",
+  "name": "Meowalina Spotlight",
+  "description": "Lightweight application search",
+  "version": "0.3",
+  "max-instances": 1
+}

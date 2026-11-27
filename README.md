@@ -32,7 +32,7 @@ Open Control Centre → Lock Screen Settings, or run `python3 meowalina.py locks
 
 ## What's new
 
-- Complete native battery level and charging aliases, distinct Wi-Fi strength icons and custom Bluetooth styling when the SF import is enabled; right panel symbolic icons set to 16px where supported.
+- Complete native battery level and charging aliases, distinct Wi-Fi strength icons and custom Bluetooth styling when the SF import is enabled; right panel symbolic icons set to 16px where supported. Added a native Spotlight-style application search applet; search results are generated only while open.
 
 - Control Centre tiles fill the available width, Wi-Fi displays the active SSID or disconnected state, headings align icon and label, and System Settings no longer has an ellipsis. Radio refreshes while open and subprocesses have a timeout.
 

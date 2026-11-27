@@ -57,7 +57,7 @@ MAPPING = {
     "person": "avatar-default system-users users",
     "power": "system-shutdown",
     "moon": "weather-clear-night",
-    "bell": "preferences-system-notifications notification",
+    "bell": "preferences-system-notifications notification empty-notif low-notif normal-notif",
     "bell.slash": "notifications-disabled notification-disabled",
     "display": "video-display",
     "laptopcomputer": "computer",

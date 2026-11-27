@@ -29,7 +29,7 @@ def main():
     if not set(KEYS)<=set(settings.list_keys()):raise RuntimeError('Unsupported Cinnamon screensaver version.')
     window=Gtk.Window(title='Meowalina Lock Screen')
     window.set_default_size(560,660)
-    window.connect('destroy',Gtk.main_quit)
+    window.connect('destroy',lambda *_: Gtk.main_quit() if Gtk.main_level() else None)
     outer=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=10,margin=16)
     window.add(outer)
     title=Gtk.Label(label='Lock Screen',xalign=0)
@@ -68,13 +68,12 @@ def main():
         time=now.format(v['time-format'] if v['use-custom-format'] else '%H:%M') or 'Invalid format'
         date=now.format(v['date-format'] if v['use-custom-format'] else '%A, %B %-e') or 'Invalid format'
         def line(font,value):
-            return '<span font_desc="%s">%s</span>'%(GLib.markup_escape_text(font),GLib.markup_escape_text(value))
+            return '<span font_desc="%s">%s</span>'%(GLib.markup_escape_text(font,-1),GLib.markup_escape_text(value,-1))
         preview.set_markup(line(v['font-time'],time)+'\n'+line(v['font-date'],date))
     def choose(*_):
         name=preset.get_active_text()
         if not name:return
         v=PRESETS[name]|{'use-custom-format':True}
-        family=settings.get_string('font-time')
         # Prefer an installed SF family if available, without distributing fonts.
         try:
             families=subprocess.check_output(['fc-list','-f','%{family}\n'],text=True).splitlines()
@@ -133,7 +132,11 @@ def main():
         if key.startswith('font-'):w.connect('font-set',refresh)
         elif key in BOOL_KEYS:w.connect('notify::active',refresh)
         else:w.connect('changed',refresh)
-    window.show_all();refresh();Gtk.main()
+    window.show_all();refresh()
+    if '--check-ui' in sys.argv:
+        while Gtk.events_pending(): Gtk.main_iteration_do(False)
+        window.destroy();return
+    Gtk.main()
 
 if __name__=='__main__':
     try:main()

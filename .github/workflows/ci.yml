@@ -23,6 +23,15 @@ jobs:
         run: node tests/test_ssid.js
       - name: Validate target GSettings schemas
         run: python3 tests/check_upstream.py
+      - name: Smoke test native GTK lock screen settings
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends python3-gi gir1.2-gtk-3.0 xvfb xauth
+          mkdir -p "$RUNNER_TEMP/lock-schema" "$RUNNER_TEMP/lock-data/meowalina"
+          curl --fail --silent --show-error --location https://raw.githubusercontent.com/linuxmint/cinnamon-desktop/6.6.0/schemas/org.cinnamon.desktop.screensaver.gschema.xml.in -o "$RUNNER_TEMP/lock-schema/org.cinnamon.desktop.screensaver.gschema.xml"
+          glib-compile-schemas "$RUNNER_TEMP/lock-schema"
+          echo '{"settings":[],"created":[]}' > "$RUNNER_TEMP/lock-data/meowalina/state.json"
+          GSETTINGS_SCHEMA_DIR="$RUNNER_TEMP/lock-schema" GSETTINGS_BACKEND=memory XDG_DATA_HOME="$RUNNER_TEMP/lock-data" xvfb-run -a /usr/bin/python3 lockscreen.py --check-ui
       - uses: actions/upload-artifact@v4
         with:
           name: Meowalina-preview
